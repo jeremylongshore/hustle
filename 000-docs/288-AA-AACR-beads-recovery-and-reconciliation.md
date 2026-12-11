@@ -42,7 +42,7 @@ commercial readiness. Nine new beads were filed under the existing epics — no 
 
 - No application code was changed; every production defect is filed as a bead, not fixed.
 - No staging environment exists (286:81), so nothing was verified against a staging copy.
-- Production environment values could not be read from this machine (see §4 BLOCKED).
+- Production environment values were read from the running container later the same day (Appendix B).
 - `bd setup claude` / `bd setup codex` were not run: both would rewrite `AGENTS.md` and vendor the
   skill into the repo. The skill is installed globally and symlinked instead.
 
@@ -82,8 +82,8 @@ commercial readiness. Nine new beads were filed under the existing epics — no 
 | Plain `bd` fails outside a workspace | PASS | verified from `/`, `~`, `~/Projects`, the beads clone |
 | Hooks installed | PASS | 5 shims 1.4.0; no pre-existing hooks, `core.hooksPath` unset, no husky |
 | E2E / unit suites | NOT RUN | `node_modules` absent on this machine; CI is the gate |
-| Production environment values | BLOCKED | `BILLING_ENABLED`, `ANTHROPIC_API_KEY`, `ADMIN_USER_IDS`, `HUSTLE_INTERNAL_TOKEN`, `STRIPE_*` live on the VPS |
-| Whether `src/proxy.ts` is compiled into the running build | BLOCKED | no `.next`/`node_modules` here; E2E asserts login redirects, which is consistent with the proxy being active but is not proof |
+| Production environment values | PASS (2026-12-11, Appendix B) | read from the running container: `BILLING_ENABLED=false`; Stripe key, webhook secret, three price IDs, `ADMIN_USER_IDS`, `HUSTLE_INTERNAL_TOKEN` set; `ANTHROPIC_API_KEY` **unset** |
+| Whether `src/proxy.ts` is compiled into the running build | PASS (2026-12-11, Appendix B) | production returns `307 → /login?callbackUrl=…` on both webhook paths and on `/api/games`, and serves `/api/healthz` and `/api/health/email` without a redirect — exactly the `publicPrefixes` behaviour of `src/proxy.ts:16-29,63-66` |
 
 ## 5. Issues and root causes
 
@@ -116,9 +116,10 @@ commercial readiness. Nine new beads were filed under the existing epics — no 
 - **Footprint:** `bd` binary 163 MB in `~/.local/bin`; skill 320 KB; beads clone 192 MB after unshallow.
 - **Cost delta:** none in the application. AI spend is unbounded today (see risk 2) — that is a bead, not
   a change made here.
-- **Recovery objectives:** RPO improves from "none" to ~15 minutes for the tracker only. Application RPO/RTO
-  are unchanged and remain unmeasured: production SQLite has no backup job and no rollback path
-  (`hustle-pk7.11`).
+- **Recovery objectives:** RPO improves from "none" to ~15 minutes for the tracker only. For the
+  application, a nightly borg job already snapshots the production SQLite volume (§7 corrected in
+  Appendix B); what is still unmeasured is RTO, and there is no rollback path in the repo
+  (`hustle-pk7.11`, rescoped).
 
 ## 8. Rollback procedure and validation
 
@@ -138,7 +139,8 @@ commercial readiness. Nine new beads were filed under the existing epics — no 
 
 Dependency-ordered. Beads in the same group can run in parallel.
 
-**Group A — unblock P0's exit gate (parallel):** `hustle-pk7.11` (backup + rollback), `hustle-pk7.12`
+**Group A — unblock P0's exit gate (parallel):** `hustle-pk7.11` (rollback path + dated restore drill —
+the nightly borg backup already exists, see Appendix B), `hustle-pk7.12`
 (deploy gate proves the database, boot fails on migration errors), `hustle-pk7.13` (Firebase leftovers),
 `hustle-pk7.9` (unused routes), `hustle-pk7.10` (Google Fonts).
 
@@ -215,4 +217,38 @@ The About page is otherwise disciplined: it states the product is not a medical 
 social network for minors, and that "future capabilities remain separate from current product claims
 until they ship" (`about/page.tsx:38,63`). The landing page and the privacy policy are where the
 claims run ahead of the code.
+
+
+## Appendix B — Production verification on the VPS (2026-12-11)
+
+Read-only checks against the running system, after Appendix A was written. Host `intentsolutions`
+(167.86.106.29), container `hustle-app`, checkout `/srv/hustle` at `3aca6590` (v3.5.2), image
+`sha256:93674709…` built 2026-10-17, container started 2026-12-10T20:18Z.
+
+**The webhook defect is live.** `POST` and `GET` to `https://hustlestats.io/api/webhooks/stripe` and
+`/api/billing/webhook` both return `307` with `Location: /login?callbackUrl=…`, which is what
+`src/proxy.ts:63-66` emits. The allow-list behaves exactly as the source predicts: `/api/healthz` and
+`/api/health/email` answer without a redirect, while `/api/games` and `/api/ai/recommend` redirect.
+`/var/log/caddy/hustle-access.log` holds exactly four hits on the two webhook paths and all four are
+this session's probes, so **Stripe has never delivered an event** — the endpoint is probably not
+registered in the Stripe dashboard either (unverified; needs dashboard access).
+
+**Environment, read from the container.** `BILLING_ENABLED=false`. `STRIPE_SECRET_KEY`,
+`STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_STARTER`, `STRIPE_PRICE_ID_PLUS`,
+`STRIPE_PRICE_ID_PRO`, `ADMIN_USER_IDS` and `HUSTLE_INTERNAL_TOKEN` are set.
+`ANTHROPIC_API_KEY` is **not** set, which means (a) every user today receives the canned plan from
+`src/lib/ai/workout-strategy.ts:96-115` while the landing page advertises AI-powered training, and
+(b) the minors'-data-to-Anthropic exposure in `hustle-4dc.13` is latent rather than active until a key
+is provisioned.
+
+**Correction to the earlier audit: production SQLite is backed up.** `borg-backup.timer` runs daily at
+02:00 UTC (last run 2026-12-10) and `/usr/local/sbin/borg-backup.sh:369` snapshots
+`/var/lib/docker/volumes/hustle_hustle-data/_data/hustle.db` from the container into the borg dump
+directory. The earlier statement that production has "no backup job" was wrong: the job exists on the
+VPS and is simply invisible from the repository. `hustle-pk7.11` has been rescoped to what is actually
+missing — a rollback path, a dated restore drill and a measured RTO.
+
+**Other observations.** `hustle-trial-reminders.timer` is installed and active. `.env` on the VPS was
+modified 2026-12-10 14:17 CST and the container restarted 11 hours later; that change is not recorded
+anywhere in the repository.
 
