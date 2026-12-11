@@ -23,7 +23,7 @@ the release history and roadmap documents 280–287.
 
 The organisation can now answer, from evidence rather than memory: what state the tracker is in, where
 work stopped inside P0–P6, which beads are stale, and which production defects stand between Hustle and
-commercial readiness. Seven new beads were filed under the existing epics — no competing roadmap.
+commercial readiness. Nine new beads were filed under the existing epics — no competing roadmap.
 
 ## 2. Scope — planned, completed, deferred
 
@@ -35,7 +35,7 @@ commercial readiness. Seven new beads were filed under the existing epics — no
 - Removed the global Hustle fallback from `~/.bashrc` and `~/.zshrc`; added an explicit `hustle-bd` shortcut.
 - Installed the five missing beads git hooks; corrected `.beads/` to mode 0700.
 - Tested read/write concurrency and claim arbitration; tested worktree resolution.
-- Reconciled beads: 1 closed, 6 notes, 1 priority change, 7 new beads, 1 new dependency.
+- Reconciled beads: 1 closed, 9 notes, 1 priority change, 9 new beads, 1 new dependency.
 - Audited roadmap docs, GitHub history and production readiness (three parallel read-only audits).
 
 **Deferred / not done**
@@ -74,6 +74,7 @@ commercial readiness. Seven new beads were filed under the existing epics — no
 | Push 1 (migrated database) | PASS | `37a82217` → `9adbe46f` |
 | Remote recoverability | PASS | scratch bootstrap from origin returned 34 issues with identical counts and "Restored 139 pre-upgrade audit event(s)" |
 | Push 2 (reconciled database) | PASS | `9adbe46f` → `a9cec16f`; 41 issues |
+| Push 3 (claims audit filed) | PASS | 43 issues; see Appendix A |
 | Concurrency: 8 parallel writes | PASS | all 8 `bd create` exited 0, no stderr, on a database copy |
 | Concurrency: 8 parallel reads | PASS | all 8 `bd list` exited 0, no errors |
 | Claim arbitration | **FAIL** | two concurrent `bd update --claim` on one issue both succeeded because both used the same identity |
@@ -141,18 +142,77 @@ Dependency-ordered. Beads in the same group can run in parallel.
 (deploy gate proves the database, boot fails on migration errors), `hustle-pk7.13` (Firebase leftovers),
 `hustle-pk7.9` (unused routes), `hustle-pk7.10` (Google Fonts).
 
-**Group B — P1 safety (parallel within, after Group A):** `hustle-4dc.13` (minors' data to the model
-without consent — the COPPA exposure), `hustle-4dc.11` (privacy policy + counsel), `hustle-4dc.4`,
+**Group B — P1 safety (parallel within, after Group A):** `hustle-4dc.16` (the published privacy
+policy states practices that do not exist — cheapest fix, highest legal exposure), `hustle-4dc.13`
+(minors' data to the model without consent — the COPPA exposure), `hustle-4dc.11` (privacy policy +
+counsel), `hustle-4dc.4`,
 `hustle-4dc.5`, `hustle-4dc.7`, `hustle-4dc.10`, `hustle-4dc.12`, `hustle-4dc.14`, `hustle-4dc.15`.
 
 **Group C — owner actions that gate P1 and P2 (not agent work):** counsel review and booking for 285/287
 (287 §11); provisioning `ADMIN_USER_IDS`, `ANTHROPIC_API_KEY`, Stripe keys and price IDs; deciding when
 `BILLING_ENABLED` may flip.
 
-**Group D — P2 billing (sequential after Group C):** `hustle-rs5.1` then `hustle-rs5.2`.
+**Group D — P2 billing (sequential after Group C):** `hustle-rs5.1` then `hustle-rs5.2`, with
+`hustle-rs5.3` (advertised plan features that are not enforced or not purchasable) alongside.
 
 **Group E — P3 AI (sequential after `hustle-4dc.13`):** `hustle-ebv.1`, `hustle-ebv.2`, then the rest of `hustle-ebv`.
 
 **Housekeeping:** merge the two open Dependabot PRs (#80, #81); refresh 281's checkboxes and 286's stale
 sections against this report; decide whether the stale `bd-sync` mirror comments on GitHub epics #52–#58
 should be removed.
+
+## Appendix A — What is live, what is disabled, what is planned, what is claimed but untrue
+
+Added 2026-12-11 after the claims audit. Every row was checked against the code on `main` at
+`3aca6590` (v3.5.2). "Claimed but untrue" means a statement a visitor or a parent can read today that
+the code does not support.
+
+**Live in production (verified in code)**
+
+| Capability | Evidence |
+|---|---|
+| Auth: register, email verification, login, reset, logout (Auth.js v5 + bcrypt) | `src/auth.ts`, `src/app/api/auth/*` |
+| Athlete, game, practice, workout, cardio, meal, biometric, journal, Dream Gym, schedule, analytics | `src/app/dashboard/*`, ownership enforced in `src/lib/db/queries/*` |
+| Parent PIN co-signature on a game, 14-day window, per-user rate limit | `src/app/api/verify/route.ts:58-118` |
+| Account deletion and full JSON export with re-auth and rate limits | `src/app/api/account/delete`, `src/app/api/account/export` |
+| Uploads: MIME + plan-size validation, traversal-safe authorized serve | `src/lib/storage/*` |
+| SQLite-backed rate limits on login, register, reset, verification, PIN, game create, delete, export | `src/lib/rate-limit.ts:29-40` |
+| AI strategy for a player's own Dream Gym plan (only when `ANTHROPIC_API_KEY` is set) | `src/app/api/players/[id]/dream-gym/ai-strategy/route.ts` |
+
+**Implemented but disabled or degraded**
+
+| Item | State | Evidence |
+|---|---|---|
+| Billing (checkout, portal, invoices) | Off behind `BILLING_ENABLED`; portal and change-plan are *not* gated and throw without Stripe keys | `src/app/api/billing/*`, `src/lib/stripe/client.ts:20-22` |
+| Stripe webhooks | Both handlers are unreachable — `src/proxy.ts:16-29,57-61` redirects cookie-less Stripe calls to /login; two handlers share one idempotency table | `src/app/api/webhooks/stripe`, `src/app/api/billing/webhook` |
+| AI recommendation endpoint | Live but has no in-handler auth, ownership check or rate limit | `src/app/api/ai/recommend/route.ts:79-113` |
+| AI fallback | Returns a deterministic canned plan that is indistinguishable from model output | `src/lib/ai/workout-strategy.ts:96-115` |
+| `/api/ai/feedback` | Hard-coded mock, calls no model | `src/app/api/ai/feedback/route.ts:16-30` |
+| `/api/healthcheck` | Still reports `database: 'Firestore'` | `src/app/api/healthcheck/route.ts:17` |
+
+**Planned only (designed or specified, not built)**
+
+Coach co-sign links, parent consent flow and athlete sub-accounts (doc 287, bead `hustle-4dc.9`/`.6`),
+age gate, parent controls and audit log, Free/Family tiers (doc 282), unified calendar with ICS feed,
+PWA (no manifest and no service worker exist anywhere in the tree), recruiting hub, verified
+recruiter accounts, video moderation pipeline, badges and challenges, native apps (the 2025 React
+Native app was archived in PR #47).
+
+**Claimed but not true — fix before the next marketing push**
+
+| Published statement | Reality | Bead |
+|---|---|---|
+| "We comply with COPPA by requiring verifiable parental consent before collecting children's information" (`src/app/privacy/page.tsx:44`) | No consent flow, no consent record, no age gate; `users.isParentGuardian` defaults to false and is never set at registration; `src/lib/validations/player.ts:110-114` accepts athletes aged 5–25 | `hustle-4dc.16` |
+| "Encryption of data in transit and at rest" (`privacy/page.tsx:131`) | Plain `better-sqlite3` in a Docker volume; no sqlcipher and no volume encryption in the repo | `hustle-4dc.16` |
+| "Secure cloud infrastructure (Google Cloud Platform)" (`:135`, `:166`) and "Resend: Transactional email delivery" (`:167`) | A VPS with Docker and SMTP (`src/lib/smtp.ts`); the GCP/Firebase era is archived history | `hustle-4dc.16` |
+| Third-party services list omits any AI provider (`:161-170`) | `src/lib/ai/workout-strategy.ts` sends a minor's name, age, position, goals, workout history, resting HR, HRV, sleep and mood to Anthropic; §2 also omits the biometric and wellness data collected | `hustle-4dc.16`, `hustle-4dc.13` |
+| "Parent-controlled accounts with complete data privacy" (`src/app/(public)/page.tsx:179`) | No consent record, no age gate, undisclosed AI processing | `hustle-4dc.13` |
+| "Club and high-school coaches invited to review or verify athlete activity" (`src/app/(public)/about/page.tsx:324-325`) | `/api/verify` is parent-PIN only; no route writes a `signerRole='coach'` row | `hustle-4dc.9` |
+| "Start Free Trial" and a Free/Starter/Plus/Pro matrix (`page.tsx:120,249-288`) | No plan is purchasable while billing is off; `planHasFeature` is referenced only by its own test, so "Advanced analytics", "CSV export" and "Priority support" are unenforced; the Pro "CSV export" bullet is wrong — export is JSON on every plan | `hustle-rs5.3` |
+| "unlock AI-powered training" / "AI-powered workout plans" (`page.tsx:105,160-161`) | Without an API key the user receives a canned plan presented as AI | `hustle-ebv.2` |
+
+The About page is otherwise disciplined: it states the product is not a medical service, not an open
+social network for minors, and that "future capabilities remain separate from current product claims
+until they ship" (`about/page.tsx:38,63`). The landing page and the privacy policy are where the
+claims run ahead of the code.
+
