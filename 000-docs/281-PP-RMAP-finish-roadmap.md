@@ -19,6 +19,12 @@ Why this order:
 
 ---
 
+> **Status note (2026-12-11).** The checkboxes below are the original 2026-09 plan and have not been
+> maintained. Reconciled status now lives in
+> [288-AA-AACR-beads-recovery-and-reconciliation.md](288-AA-AACR-beads-recovery-and-reconciliation.md) and in the
+> beads tracker. As of 2026-12-11: P0 has 8 of 10 child beads closed but its exit gate is not yet met;
+> P1 is in progress; P2–P6 have not started. This note is additive — no checkbox was changed.
+
 ## P0 — Reset the repo (1–2 weeks)
 
 - [ ] Extract `nwsl/` (389 files, an unrelated video pipeline) into its own repo, or delete it.
