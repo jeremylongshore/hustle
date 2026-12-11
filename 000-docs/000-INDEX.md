@@ -1,6 +1,6 @@
 # 000-docs Index — Hustle
 
-**Regenerated:** 2026-09-18 (project reboot) · **Standard:** Document Filing System v4.4 (`/doc-filing`)
+**Regenerated:** 2026-12-11 (beads recovery + reconciliation) · **Standard:** Document Filing System v4.5 (`/doc-filing`; v4.4-compatible)
 
 ## Start here (current docs, flat root)
 
@@ -14,6 +14,7 @@
 | 285 | [Minor safety & compliance](285-BL-CMPL-minor-safety-compliance.md) | COPPA, state laws, stores, video/CSAM, messaging, NCAA; for counsel review |
 | 286 | [Operator audit and onboarding playbook](286-AA-AUDT-appaudit-devops-playbook.md) | Full system analysis for new contributors: architecture, setup, deploy, sharp edges, security, roadmap |
 | 287 | [Parent consent and athlete accounts](287-AT-DSGN-parent-consent-and-athlete-accounts.md) | P1 design: consent records, age bands, athlete logins, AI gating. **Draft, pending counsel** |
+| 288 | [Beads recovery and reconciliation AAR](288-AA-AACR-beads-recovery-and-reconciliation.md) | Tracker recovery, sync verification, concurrency tests, P0–P6 status, production audit, execution sequence |
 | 276 | [Key rotation inventory](276-TQ-SECU-key-rotation-inventory.md) | Masked secret inventory from the 2026-07 scrub |
 | 277 | [Resend secret exposure](277-OD-INCD-resend-secret-exposure.md) | Incident RCA (2026-09) |
 | 278 | [SMTP email operations](278-OD-OPNS-smtp-email-operations.md) | Live runbook for MXroute SMTP and the email health probe |

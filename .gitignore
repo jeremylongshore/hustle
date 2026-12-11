@@ -54,3 +54,13 @@ next-env.d.ts
 *.db
 .beads-credential-key
 .beads/proxieddb/
+
+# Beads runtime gate locks (ephemeral, created at bootstrap)
+.beads.gate.lock*
+
+# Beads backup destination + state (machine-local paths)
+.beads/dolt-backup.json
+.beads/dolt-backup-state.json
+
+# Beads agent skill: project path is a symlink to the global install
+.agents/skills/beads
